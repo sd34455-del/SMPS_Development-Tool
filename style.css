@@ -453,3 +453,5 @@ textarea{flex:1;min-height:150px;resize:none;padding:12px;border:1px solid var(-
   .sim2row .simdiff{grid-column:1 / -1}
   .simcols{grid-template-columns:minmax(0,1fr)}
 }
+
+.capformula[hidden]{display:none}

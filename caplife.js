@@ -152,11 +152,13 @@
       const head1 = el("tr", {}, el("th", { rowspan: "2" }, "Ref.No"), ...INCOLS.map(c => el("th", { rowspan: "2" }, c[1])), el("th", { rowspan: "2" }, "Ts (℃)"), el("th", { rowspan: "2" }, "△T (℃)"), el("th", { colspan: "2" }, "Life Time"), el("th", { rowspan: "2" }, ""));
       const head2 = el("tr", {}, el("th", {}, "시간"), el("th", {}, "년"));
       bodies[amb] = el("tbody");
-      const fbox = el("pre", { class: "capformula" });
+      const fbox = el("pre", { class: "capformula", hidden: "" });                   // 공식: 기본은 숨김, ƒ(x) 버튼으로 보기
+      const fbtn = el("button", { class: "fbtn", type: "button", title: "공식 보기/숨기기", "aria-expanded": "false" }, "ƒ(x)");
+      fbtn.onclick = () => { fbox.hidden = !fbox.hidden; fbtn.classList.toggle("on", !fbox.hidden); fbtn.setAttribute("aria-expanded", String(!fbox.hidden)); };
       formulaBoxes.push(() => {
         fbox.textContent = "Ts = (Ts 측정값 − Ta 측정값) + " + amb + "\n△T = 5 × (Ix / (Io × Fs))^2\nLife Time = Lo × 2^((" + BASE + " − Ts) / 10) × 2^((5 − △T) / 5)\n(1년 = 8760시간)";
       });
-      main.append(el("div", { class: "card" }, el("h2", {}, title + (amb === 40 ? "  (읽기 전용 · 25℃ 표 입력값 자동 복사)" : "  (품명·Tmax·Lo·Size·Io·Ix·Fs 직접 입력)")),
+      main.append(el("div", { class: "card" }, el("h2", {}, el("span", { class: "ttl" }, title + (amb === 40 ? "  (읽기 전용 · 25℃ 표 입력값 자동 복사)" : "  (품명·Tmax·Lo·Size·Io·Ix·Fs 직접 입력)")), fbtn),
         el("div", { class: "capscroll" }, el("table", { class: "captbl" }, el("thead", {}, head1, head2), bodies[amb])), fbox));
     });
     main.append(simCard());                                    // 25℃·40℃ 표 아래: 시뮬레이션 카드 1개
