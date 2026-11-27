@@ -34,9 +34,16 @@
     ["손실", P('<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/>')],
     ["제어", P('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>')],
   ];
-  const nav = $("#tabs");
+  const nav = $("#tabs"), crumb = document.querySelector(".crumb"), crumbHome = crumb.innerHTML;
+  /* 상단 경로: 그룹 › 선택한 메뉴 */
+  const updCrumb = () => {
+    const on = nav.querySelector(".tab.on"); if (!on) { crumb.innerHTML = crumbHome; return; }
+    let g = on.previousElementSibling; while (g && !g.classList.contains("grp")) g = g.previousElementSibling;
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    crumb.innerHTML = (g ? "<b>" + esc((g.lastElementChild || g).textContent.trim()) + "</b><i>›</i>" : "") + '<span class="cur">' + esc(on.textContent.trim()) + "</span>";
+  };
   const decorate = () => {
-    obs.disconnect();
+    obs.disconnect(); updCrumb();
     nav.querySelectorAll(".grp").forEach(g => {
       if (g.querySelector(".gi")) return;
       const name = (g.lastElementChild ? g.lastElementChild.textContent : g.textContent) || "", hit = ICONS.find(i => name.includes(i[0]));
@@ -47,6 +54,14 @@
   };
   const obs = new MutationObserver(decorate);
   decorate();
+
+  /* ---- 메뉴를 바꿀 때 본문 카드가 부드럽게 올라오는 효과 ---- */
+  const mainEl = $("#main"); let enterT = null;
+  nav.addEventListener("click", e => {
+    if (!e.target.closest(".tab")) return;
+    mainEl.classList.remove("enter"); void mainEl.offsetWidth; mainEl.classList.add("enter"); mainEl.scrollTop = 0;
+    clearTimeout(enterT); enterT = setTimeout(() => mainEl.classList.remove("enter"), 900);
+  });
 
   /* ---- 슬라이더: 손잡이 앞쪽 트랙을 포인트 컬러로 채움 ---- */
   const paint = r => { const mn = +r.min || 0, mx = r.max === "" ? 100 : +r.max, p = mx > mn ? (r.value - mn) / (mx - mn) * 100 : 0; r.style.setProperty("--p", p + "%"); };

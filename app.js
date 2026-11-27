@@ -12,24 +12,21 @@ const GROUPS = [
 { name: "자료", tabs: [ { id: "datasheet", name: "📎 데이터시트", custom: true, calcs: [] } ] },
 { name: "기본", tabs: [
  { id: "basic", name: "기본 전기 공식", calcs: [
-  { title: "옴의 법칙 / 전력", formula: ["I = V / R", "P = V·I = I²R = V²/R"],
+  { title: "옴의 법칙 / 전력", fig: FIG.ohm, formula: ["I = V / R", "P = V·I = I²R = V²/R"],
     inputs: [["V","전압","V",12],["R","저항","Ω",10]],
     calc: v => [["전류 I", v.V/v.R, "A"], ["전력 P", sq(v.V)/v.R, "W"]] },
-  { title: "직렬 / 병렬 저항", formula: ["R직렬 = R1 + R2", "R병렬 = R1·R2 / (R1+R2)"],
-    inputs: [["R1","R1","Ω",10000],["R2","R2","Ω",4700]],
-    calc: v => [["직렬", v.R1+v.R2, "Ω"], ["병렬", v.R1*v.R2/(v.R1+v.R2), "Ω"]] },
-  { title: "RMS 전류 (삼각파 리플 / 펄스)", formula: ["삼각파 리플: Irms = √(Idc² + ΔI²/12)", "펄스: Irms = Ipk·√D"],
+  { title: "RMS 전류 (삼각파 리플 / 펄스)", fig: FIG.rms, formula: ["삼각파 리플: Irms = √(Idc² + ΔI²/12)", "펄스: Irms = Ipk·√D"],
     inputs: [["Idc","평균 전류","A",3],["dI","피크-피크 리플 ΔI","A",1],["Ipk","펄스 피크","A",5],["D","듀티 D","",0.4]],
     calc: v => [["삼각파 포함 Irms", Math.sqrt(sq(v.Idc)+sq(v.dI)/12), "A"], ["펄스 Irms", v.Ipk*Math.sqrt(v.D), "A"]] },
-  { title: "RC / LC 시정수·공진", formula: ["τ = R·C,  fc = 1/(2πRC)", "f0 = 1/(2π√(LC)),  Z0 = √(L/C)"],
+  { title: "RC / LC 시정수·공진", fig: FIG.rclc, formula: ["τ = R·C,  fc = 1/(2πRC)", "f0 = 1/(2π√(LC)),  Z0 = √(L/C)"],
     inputs: [["R","R","kΩ",10],["C","C","µF",1],["L","L","µH",10]],
     calc: v => { const R=v.R*1e3, C=v.C*1e-6, L=v.L*1e-6; return [
       ["시정수 τ", R*C*1e3, "ms"], ["RC 차단주파수 fc", 1/(2*PI*R*C), "Hz"],
       ["LC 공진 f0", 1/(2*PI*Math.sqrt(L*C))/1e3, "kHz"], ["특성 임피던스 Z0", Math.sqrt(L/C), "Ω"]]; } },
-  { title: "저장 에너지", formula: ["EL = ½·L·I²", "EC = ½·C·V²"],
+  { title: "저장 에너지", fig: FIG.energy, formula: ["EL = ½·L·I²", "EC = ½·C·V²"],
     inputs: [["L","L","µH",47],["I","I","A",5],["C","C","µF",470],["V","V","V",400]],
     calc: v => [["인덕터 에너지", 0.5*v.L*1e-6*sq(v.I)*1e6, "µJ"], ["커패시터 에너지", 0.5*v.C*1e-6*sq(v.V)*1e3, "mJ"]] },
-  { title: "dB 변환 / 효율", formula: ["dB(전압) = 20·log10(A)", "η = Po/Pin,  Ploss = Pin − Po"],
+  { title: "dB 변환 / 효율", fig: FIG.db, formula: ["dB(전압) = 20·log10(A)", "η = Po/Pin,  Ploss = Pin − Po"],
     inputs: [["A","전압 이득(배)","",10],["Po","출력 전력","W",60],["Pin","입력 전력","W",70]],
     calc: v => [["이득", 20*Math.log10(v.A), "dB"], ["효율 η", v.Po/v.Pin*100, "%"], ["손실", v.Pin-v.Po, "W"]] },
 ]}
@@ -392,9 +389,21 @@ const GROUPS = [
 
 { name: "제어", tabs: [
  { id: "ctl", name: "피드백 / 보상", calcs: [
-  { title: "피드백 분압 저항", formula: ["Vo = Vref·(1 + R1/R2)", "R1 = R2·(Vo/Vref − 1)"],
-    inputs: [["Vo","목표 Vo","V",12],["Vref","Vref (TL431=2.5)","V",2.5],["R2","R2","kΩ",10],["R1x","확인용 R1","kΩ",38]],
-    calc: v => [["필요 R1", v.R2*(v.Vo/v.Vref-1), "kΩ"], ["R1 입력 시 Vo", v.Vref*(1+v.R1x/v.R2), "V"]] },
+  { title: "피드백 분압 저항 (하단 가변저항 · TL431)", fig: FIG.divider, formula: [
+     "Vo = Vref·(1 + Rtop / Rbot)",
+     "Rtop = R1 + R2                    (상단 직렬 2개)",
+     "Rbot = R3 + Rv                    (하단 직렬 2개, 맨 아래 Rv 가 가변저항)",
+     "목표 Vo 에 필요한 Rbot = Rtop / (Vo/Vref − 1),   필요한 Rv = Rbot − R3",
+     "가변저항 위치 x(0~100%) 일 때:  Rv = x · Rv전체,   Vo(x) = Vref·(1 + Rtop / (R3 + x·Rv전체))",
+     "※ 0% = 가변저항을 0 Ω 으로, 100% = 전체 저항값으로 맞춘 상태"],
+    inputs: [["Vo","목표 Vo","V",12],["Vref","Vref (TL431=2.5)","V",2.5],["RT1","R1 (상단 직렬 ①)","kΩ",20],["RT2","R2 (상단 직렬 ②)","kΩ",18],
+             ["RB1","R3 (하단 직렬 ① 고정)","kΩ",5],["RV","가변저항 Rv 전체값 (하단 직렬 ②)","kΩ",10]],
+    calc: v => { const Rtop = v.RT1 + v.RT2, vo = x => v.Vref * (1 + Rtop / (v.RB1 + x * v.RV));
+      const RbotReq = Rtop / (v.Vo / v.Vref - 1), RvReq = RbotReq - v.RB1, pct = RvReq / v.RV * 100;
+      const at = x => "Vo @ " + (x * 100) + "% (Rv = " + fmt(x * v.RV) + " kΩ)";
+      return [["상단 합성 Rtop = R1 + R2", Rtop, "kΩ"], ["목표 Vo 에 필요한 하단 Rbot", RbotReq, "kΩ"],
+        ["필요한 가변저항 값 Rv", RvReq, "kΩ", !(RvReq >= 0)], ["필요한 가변저항 위치", pct, "%", !(pct >= 0 && pct <= 100)],
+        [at(0), vo(0), "V"], [at(0.5), vo(0.5), "V"], [at(1), vo(1), "V"]]; } },
   { title: "출력 LC 필터 극점 / ESR 영점", formula: ["f0 = 1/(2π√(L·C))", "fESR = 1/(2π·ESR·C)"],
     inputs: [["L","L","µH",22],["C","C","µF",470],["ESR","ESR","mΩ",50]],
     calc: v => [["LC 극점 f0", 1/(2*PI*Math.sqrt(v.L*1e-6*v.C*1e-6)), "Hz"], ["ESR 영점", 1/(2*PI*v.ESR/1e3*v.C*1e-6)/1e3, "kHz"]] },
@@ -468,6 +477,7 @@ function renderMain() {
     const card = document.createElement("div"); card.className = "card";
     card.innerHTML = `<h2><span class="ttl"></span><button class="fbtn" type="button" title="공식 보기/숨기기" aria-expanded="false">ƒ(x)</button><button class="fbtn rbtn" type="button" title="기본값으로 초기화">↺ Reset</button></h2><pre class="formula" hidden></pre><div class="cols"><div class="ins"></div><div class="outs"></div></div>`;
     card.querySelector(".ttl").textContent = c.title;
+    if (c.fig) { const fg = document.createElement("div"); fg.className = "fig"; fg.innerHTML = c.fig; card.insertBefore(fg, card.querySelector(".cols")); }   // 회로 그림
     const fpre = card.querySelector(".formula"), fbtn = card.querySelector(".fbtn");
     fpre.textContent = c.formula.join("\n");
     fbtn.onclick = () => { fpre.hidden = !fpre.hidden; fbtn.classList.toggle("on", !fpre.hidden); fbtn.setAttribute("aria-expanded", String(!fpre.hidden)); };
@@ -502,7 +512,9 @@ function renderMain() {
       c.inputs.forEach(([id, , , def]) => { els[id].value = def; try { localStorage.removeItem(`smps.in.${tab.id}.${ci}.${id}`); } catch (e) {} });
       update();
     };
-    update(); main.appendChild(card);
+    update();
+    if (c.title.startsWith("RMS 전류")) main.appendChild(rnetCard());                       // 직·병렬 조합(nS mP) 카드 (RMS 카드 앞)
+    main.appendChild(card);
   });
 }
 
