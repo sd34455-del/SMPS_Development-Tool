@@ -517,6 +517,7 @@
     const ls = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
     const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 무시 */ } };
     let cur = 0, open = ls("smps.wave.open", "1") !== "0", HH = +ls("smps.wv.h", 64), ZZ = +ls("smps.wv.z", 100), hid = {}, ovl = {};
+    let tool = ls("smps.wv.tool", "ptr") === "hand" ? "hand" : "ptr";          // ptr: 일반 마우스 커서, hand: 손 모양(드래그로 좌우 이동)
     const card = h("div", { class: "card wave" });
     const tog = h("button", { class: "fbtn", type: "button", title: "파형 보기/숨기기" }, open ? "▾ 접기" : "▸ 펼치기");
     const body = h("div", { class: "wbody" });
@@ -524,6 +525,27 @@
     body.hidden = !open;
     const chips = h("div", { class: "wchips" }), bar = h("div", { class: "wbar" }), plot = h("div", { class: "wplot" }), rectRow = h("div", { class: "wrect" });
     const wins = h("div", { class: "wins" }), ro = h("div", { class: "wro" }), note = h("div", { class: "hint" });
+    /* ---- 손 모양 도구: 마우스 왼쪽 버튼을 누른 채 움직이면 파형 화면이 좌우로 이동 ---- */
+    const ICON_PTR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.12 1.58a2 2 0 0 0-1.44 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z"/></svg>';
+    const ICON_HAND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
+    const applyTool = () => {
+      plot.classList.toggle("hand", tool === "hand");
+      plot.querySelectorAll(".wtools .tb").forEach(b => b.classList.toggle("on", b.dataset.t === tool));
+    };
+    const setTool = t => { tool = t; store("smps.wv.tool", t); applyTool(); };
+    const makeTools = () => {
+      const mk = (t, icon, title) => { const b = h("button", { class: "tb", type: "button", "data-t": t, title }); b.innerHTML = icon; b.onclick = () => setTool(t); return b; };
+      return h("div", { class: "wtools" }, mk("ptr", ICON_PTR, "마우스 커서 (일반)"), mk("hand", ICON_HAND, "손 모양 — 왼쪽 버튼을 누른 채 움직이면 화면이 좌우로 이동 (가로 확대를 키우면 이동 가능)"));
+    };
+    let pan = null;
+    plot.addEventListener("pointerdown", e => {
+      if (tool !== "hand" || e.button !== 0 || e.target.closest(".wlab, button, input, select")) return;
+      pan = { x: e.clientX, left: plot.scrollLeft }; plot.classList.add("drag"); try { plot.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ }
+      e.preventDefault();
+    });
+    plot.addEventListener("pointermove", e => { if (pan) plot.scrollLeft = pan.left - (e.clientX - pan.x); });
+    const endPan = e => { if (!pan) return; pan = null; plot.classList.remove("drag"); try { plot.releasePointerCapture(e.pointerId); } catch (er) { /* 무시 */ } };
+    plot.addEventListener("pointerup", endPan); plot.addEventListener("pointercancel", endPan);
     // 크기 조절 + VIEW 일괄 선택
     const hs = h("input", { type: "range", min: 36, max: 220, step: 4, value: HH }), zs = h("input", { type: "range", min: 50, max: 300, step: 10, value: ZZ });
     const hv = h("b", {}, HH + "px"), zv = h("b", {}, ZZ + "%");
@@ -574,11 +596,11 @@
         if (sel.length) {                                         // 겹쳐보기 그래프 (맨 위)
           const OH = Math.min(420, Math.max(150, HH * 3)), o = overlay(sel, b, pw, OH), obox = h("div", { class: "wsvgbox" });
           obox.innerHTML = o.svg;
-          const leg = h("div", { class: "wlab ovl" }, h("b", {}, "🔀 겹쳐보기 (" + sel.length + ")"),
+          const leg = h("div", { class: "wlab ovl" }, h("b", {}, "🔀 겹쳐보기 (" + sel.length + ")"), makeTools(),
             ...sel.map((r, i) => h("span", { class: "lg" }, h("i", { style: "background:" + OPAL[i % OPAL.length] }), r.t.name)),
             ...o.ranges.map(x => h("span", { class: "sub" }, (x.u || "값") + " 범위 " + nf(x.lo) + " ~ " + nf(x.hi))));
           grid.append(h("div", { class: "wrow ovrow" }, leg, obox));
-        } else grid.append(h("div", { class: "wrow ovrow empty" }, h("div", { class: "wlab ovl" }, h("b", {}, "🔀 겹쳐보기")), h("div", { class: "wsvgbox ovhint" }, "파형 이름 오른쪽의 '겹침'을 체크하면 이곳에 겹쳐서 표시됩니다 (단위별 축, 0 기준선 공통)")));
+        } else grid.append(h("div", { class: "wrow ovrow empty" }, h("div", { class: "wlab ovl" }, h("b", {}, "🔀 겹쳐보기"), makeTools()), h("div", { class: "wsvgbox ovhint" }, "파형 이름 오른쪽의 '겹침'을 체크하면 이곳에 겹쳐서 표시됩니다 (단위별 축, 0 기준선 공통)")));
         rows.forEach(r => {
           const cb = h("input", { type: "checkbox" }); cb.checked = !r.hidden;
           cb.onchange = () => { if (cb.checked) delete hid[r.t.name]; else { hid[r.t.name] = 1; delete ovl[r.t.name]; saveOvl(); } saveHid(); redraw(); };   // VIEW 해제 → 겹침도 함께 해제
@@ -590,7 +612,7 @@
         });
         const ax = h("div", { class: "wsvgbox" }); ax.innerHTML = axisSvg(b, pw);
         grid.append(h("div", { class: "wrow axis" }, h("div", { class: "wlab" }, h("span", { class: "sub" }, "시간 (" + b.unit + ")")), ax));
-        plot.append(grid);
+        plot.append(grid); applyTool();
         plot.scrollTop = keep.y; plot.scrollLeft = keep.x; if (pageEl) pageEl.scrollTop = keep.py;
         b.info.forEach(([l, v, u, w]) => ro.append(h("span", { class: "rd" + (w ? " warn" : "") }, l + " ", h("b", {}, nf(v) + (u ? " " + u : "")))));
       } catch (e) { plot.append(h("div", { class: "hint warn" }, "⚠ " + e.message)); }

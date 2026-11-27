@@ -584,3 +584,15 @@ textarea{flex:1;min-height:150px;resize:none;padding:12px;border:1px solid var(-
   .cols > .outs{padding:4px 12px 10px}
   .main{background:radial-gradient(420px 220px at 90% -40px,var(--glow),transparent 70%)}
 }
+
+/* 파형: 마우스 커서 / 손 모양(드래그 이동) 도구 */
+.wtools{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel);width:fit-content;margin:2px 0 4px}
+.wtools .tb{width:30px;height:26px;display:grid;place-items:center;border:0;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer;
+  transition:background .15s,color .15s,transform .12s}
+.wtools .tb:hover{color:var(--accent);background:var(--accent-soft)}
+.wtools .tb:active{transform:scale(.92)}
+.wtools .tb.on{background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 10px -4px var(--accent)}
+.wplot.hand{cursor:grab;user-select:none;-webkit-user-select:none}
+.wplot.hand .wlab,.wplot.hand .wlab *{cursor:default}
+.wplot.hand .wlab label,.wplot.hand .wlab input{cursor:pointer}
+.wplot.hand.drag,.wplot.hand.drag *{cursor:grabbing!important}
