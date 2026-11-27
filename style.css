@@ -455,3 +455,6 @@ textarea{flex:1;min-height:150px;resize:none;padding:12px;border:1px solid var(-
 }
 
 .capformula[hidden]{display:none}
+
+/* hidden 속성은 어떤 display 지정보다 우선 */
+[hidden]{display:none!important}

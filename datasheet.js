@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 /* =====================================================================
    데이터시트 보관함 (PDF / 이미지)
    - 저장: 브라우저 IndexedDB (이 PC의 브라우저 안에만 저장)
@@ -388,7 +388,8 @@ function renderDatasheet(main) {
     const joinPages = a => (a || []).map((t, i) => (a.length > 1 ? `──── 페이지 ${i + 1} ────\n` : "") + t).join("\n\n");
     const show = () => {
       modeT.classList.toggle("on", mode === "trans"); modeP.classList.toggle("on", mode === "sel");
-      clr.hidden = mode !== "sel"; out.textContent = "";
+      clr.hidden = mode === "sel" ? !selLog.length : !rec.trans;   // 비울 내용이 없으면 버튼 숨김
+      out.textContent = "";
       if (mode === "sel") {
         if (!selLog.length) { out.textContent = "원본에서 번역할 부분을 드래그한 뒤 [선택 부분 번역]을 누르세요.\n\n또는 캡처한 이미지(화면 캡처, 복사한 그림)를 Ctrl+V 로 붙여넣으면 바로 번역됩니다."; return; }
         selLog.forEach((x, i) => {
@@ -404,7 +405,13 @@ function renderDatasheet(main) {
       out.textContent = rec.trans ? joinPages(rec.trans) : "아무 것도 선택하지 않고 번역 버튼을 누르면 파일 전체를 번역합니다.\n(영어가 들어 있는 줄만 한국어로 바뀌고, 숫자·기호·표 구조는 원문 그대로 유지됩니다.)";
     };
     modeT.onclick = () => { mode = "trans"; show(); }; modeP.onclick = () => { mode = "sel"; show(); };
-    clr.onclick = () => { selLog.length = 0; show(); };
+    clr.onclick = async () => {
+      if (mode === "sel") { selLog.length = 0; show(); return; }                           // 선택 번역 탭: 쌓인 선택 번역 결과 비우기
+      if (!confirm("저장된 전체 번역 결과를 지울까요?\n(원본 파일은 그대로이며, 다시 번역하면 새로 만들어집니다)")) return;
+      delete rec.trans; delete rec.transGrid; delete rec.transVer;                           // 전체 번역 탭: 번역 결과 삭제(저장분 포함)
+      try { await DSDB.put(rec); } catch (e) { status.textContent = "저장 오류: " + (e.message || e); return; }
+      setBtn(); show(); status.textContent = "전체 번역을 비웠습니다";
+    };
     copy.onclick = () => {
       const c = out.cloneNode(true);                       // 표는 탭/줄바꿈으로 → 엑셀에 붙여넣기 가능
       c.querySelectorAll("td").forEach(td => td.append("\t")); c.querySelectorAll("tr").forEach(tr => tr.append("\n"));
